@@ -49,6 +49,7 @@ int   ticksPerBeat = 24;
 int   tickCounter  = 0;
 long  lastBeatTimeMs = -1;
 long  beatCount = 0;
+long  mediaBeatSerial = 0; // Advances only for received beat ticks, never transport repositioning.
 long  lastBeatSeenInDraw = -1;
 boolean isPlaying = true;
 boolean transportStale = false;
@@ -67,7 +68,12 @@ void setup() {
   loadInteropConfig();  // from Interop.pde
   configureRigModeFromInterop();  // from RigMapping.pde
   initPresets(); // from Presets.pde
+  loadMediaBank(); // from MediaBank.pde
   initOsc(); // from below
+  renderBuffer = createGraphics((int) renderWidth, (int) renderHeight);
+  renderBuffer.smooth();
+  accumulateBuffer = createGraphics((int) renderWidth, (int) renderHeight);
+  feedbackBuffer = createGraphics((int) renderWidth, (int) renderHeight);
 
   syphonServer = new SyphonServer(this, "MidiVideoSyphonBeats");
 
@@ -130,6 +136,7 @@ void setup() {
 }
 
 void initVideo() {
+  if (mediaBankReady) return;
   video = null;
   videoReady = false;
   videoFileMissing = false;
@@ -172,69 +179,126 @@ void initOsc() {
 }
 
 void draw() {
-  background(0);
-  updateVideoStatus();
+  updateMediaClock();
+  float dt = lastFrameMs <= 0 ? 0.016 : min(0.1, (millis() - lastFrameMs) / 1000.0);
+  lastFrameMs = millis();
+  visualMemory.update(dt, analysisDepth * frZoneEnergy);
 
-  if (midiReady && isPlaying && lastTickTimeMs >= 0) {
-    long now = millis();
-    if (now - lastTickTimeMs > clockDropoutMs) {
-      transportStale = true;
-    }
-  }
-
-  if (blackoutActive) {
-    syphonServer.sendScreen();
-    drawHud();
-    drawMidiWarningOverlay();
-    broadcastStateIfNeeded();
-    return;
-  }
-
-  if (!isVideoReady()) {
-    drawHud();
-    drawVideoStatusOverlay();
-    drawMidiWarningOverlay();
-    syphonServer.sendScreen();
-    broadcastStateIfNeeded();
-    return;
-  }
-
-  // 100 BPM → speed 1.0
-  videoSpeed = bpm / 100.0;
-  video.speed(videoSpeed);
-
-  // Beat-quantized logic, run once per beat
   if (midiReady && beatCount != lastBeatSeenInDraw) {
     onBeat();
     lastBeatSeenInDraw = beatCount;
   }
 
-  if (effectActive) {
-    if (effectType.equals("lines")) {
-      image(video, 0, 0, width, height);
-
-      if (frameCount % 10 == 0) {
-        updateLineProperties();
-      }
-
-      for (int i = 0; i < linesPerFrame; i++) {
-        drawVariableLine();
-      }
-
-    } else if (effectType.equals("rotate")) {
-      PImage frameCopy = video.get();
-      rotateImage(frameCopy);
-      image(frameCopy, 0, 0, width, height);
-    }
-
-  } else {
-    image(video, 0, 0, width, height);
+  if (blackoutActive) {
+    renderBuffer.beginDraw();
+    renderBuffer.background(0);
+    renderBuffer.endDraw();
+    syphonServer.sendImage(renderBuffer.get());
+    drawHud();
+    drawMidiWarningOverlay();
+    broadcastStateIfNeeded();
+    broadcastMediaState();
+    return;
   }
 
-  syphonServer.sendScreen();
+  PImage frame = renderFrame();
+  renderBuffer.beginDraw();
+  renderBuffer.background(0);
+
+  if (fxActive && fxType != null && !fxType.equals("none")) {
+    // renderFrame() already applied the selected effect and memory.
+    renderBuffer.image(frame, 0, 0, renderBuffer.width, renderBuffer.height);
+  } else if (effectActive && effectType.equals("lines")) {
+    renderBuffer.image(frame, 0, 0, renderBuffer.width, renderBuffer.height);
+    if (frameCount % 10 == 0) updateLineProperties();
+    for (int i = 0; i < linesPerFrame; i++) drawVariableLineTo(renderBuffer, frame);
+  } else if (effectActive && effectType.equals("rotate")) {
+    PImage copy = frame.get();
+    rotateImage(copy);
+    renderBuffer.image(copy, 0, 0, renderBuffer.width, renderBuffer.height);
+  } else {
+    renderBuffer.image(frame, 0, 0, renderBuffer.width, renderBuffer.height);
+  }
+
+  renderBuffer.endDraw();
+  syphonServer.sendImage(renderBuffer.get());
+  image(renderBuffer, 0, 0, width, height);
   drawHud();
   drawMidiWarningOverlay();
   broadcastStateIfNeeded();
+  broadcastMediaState();
+}
+
+void drawVariableLineTo(PGraphics g, PImage src) {
+  int vw = src.width;
+  int vh = src.height;
+  if (vw == 0 || vh == 0) return;
+
+  int x = int(random(vw));
+  int y = int(random(vh));
+
+  color pixelColor = src.get(x, y);
+  currentOpacity = int(random(opacityMin, opacityMax + 1));
+  pixelColor = color(red(pixelColor), green(pixelColor), blue(pixelColor), currentOpacity);
+  g.stroke(pixelColor);
+
+  g.strokeWeight(currentStrokeWeight);
+  int lineSize = currentLineSize;
+
+  float r = random(1);
+
+  if (r < 0.25) {
+    float angle = random(-PI / 8, PI / 8);
+    float x1 = x - lineSize / 2.0 * cos(angle);
+    float y1 = y - lineSize / 2.0 * sin(angle);
+    float x2 = x + lineSize / 2.0 * cos(angle);
+    float y2 = y + lineSize / 2.0 * sin(angle);
+    g.line(x1, y1, x2, y2);
+
+  } else if (r < 0.5) {
+    float angle = random(-PI / 8, PI / 8);
+    float x1 = x - lineSize / 2.0 * sin(angle);
+    float y1 = y - lineSize / 2.0 * cos(angle);
+    float x2 = x + lineSize / 2.0 * sin(angle);
+    float y2 = y + lineSize / 2.0 * cos(angle);
+    g.line(x1, y1, x2, y2);
+
+  } else if (r < 0.75) {
+    g.line(x - lineSize / 2.0, y - lineSize / 2.0,
+           x + lineSize / 2.0, y + lineSize / 2.0);
+
+  } else {
+    g.line(x - lineSize / 2.0, y + lineSize / 2.0,
+           x + lineSize / 2.0, y - lineSize / 2.0);
+  }
+}
+
+String lastMediaSignature = "";
+long lastFrameMs = 0;
+
+void broadcastMediaState() {
+  ClipDef c = activeClip;
+  String signature = (c == null ? "none" : c.id)
+    + "|" + (c != null && c.frozen)
+    + "|" + fxType + "|" + nf(fxStrength, 0, 2)
+    + "|" + nf(visualMemory.damage, 0, 2) + "|" + nf(visualMemory.residue, 0, 2)
+    + "|" + nf(visualMemory.pressure, 0, 2) + "|" + nf(visualMemory.recovery, 0, 2)
+    + "|" + mediaStatus
+    + "|" + (int) renderWidth + "x" + (int) renderHeight;
+  if (signature.equals(lastMediaSignature)) return;
+  lastMediaSignature = signature;
+
+  if (oscP5 == null || oscTarget == null) return;
+  sendOsc("/msvp/state/clip", c == null ? "none" : c.id);
+  sendOsc("/msvp/state/media/status", mediaStatus);
+  sendOsc("/msvp/state/frozen", c != null && c.frozen ? 1 : 0);
+  sendOsc("/msvp/state/effect", fxType);
+  sendOsc("/msvp/state/memory/damage", visualMemory.damage);
+  sendOsc("/msvp/state/memory/residue", visualMemory.residue);
+  sendOsc("/msvp/state/memory/pressure", visualMemory.pressure);
+  sendOsc("/msvp/state/memory/recovery", visualMemory.recovery);
+  sendOsc("/msvp/state/render/width", (int) renderWidth);
+  sendOsc("/msvp/state/render/height", (int) renderHeight);
 }
 
 void updateVideoStatus() {
@@ -377,6 +441,11 @@ void drawHud() {
   text("MIDI in: " + formatMidiInputStatus(), 10, 160);
   text("Last CC: " + formatLastCc(), 10, 180);
   text("Video: " + formatVideoStatus(), 10, 200);
+  ClipDef hc = activeClip;
+  text("Clip: " + (hc == null ? "none" : hc.id)
+    + (hc != null && hc.frozen ? " [FROZEN]" : "")
+    + "  FX: " + fxType
+    + "  Render: " + (int) renderWidth + "x" + (int) renderHeight, 10, 220);
   if (!midiReady) {
     text("MIDI: not connected (see console)", 10, 220);
     if (midiStatusMessage != null && !midiStatusMessage.equals("")) {
@@ -515,6 +584,7 @@ void rawMidi(byte[] data) {
     if (tickCounter >= ticksPerBeat) {
       long now = millis();
       beatCount++;
+      mediaBeatSerial++;
 
       if (lastBeatTimeMs >= 0) {
         float deltaMs = now - lastBeatTimeMs;
@@ -535,12 +605,38 @@ void controllerChange(int channel, int number, int value) {
   lastCcChannel = channel;
   lastCcNumber = number;
   lastCcValue = value;
+
+  // H.E.A.T. clip lane (Ch 10, 0-based 9) and memory lane.
+  if (channel == 9) {
+    if (number == 80) { setMemory("damage", value / 127.0); return; }
+    if (number == 81) { setMemory("residue", value / 127.0); return; }
+    if (number == 82) { setMemory("pressure", value / 127.0); return; }
+    if (number == 83) { setMemory("recovery", value / 127.0); return; }
+    if (number == 84) { setClipFrozen(value > 0); return; }
+    if (number == 85) { if (value > 0) retriggerClip(); return; }
+    if (number == 86) { setClipSpeed(value / 127.0); return; }
+    if (number == 87) { setClipDirection(value < 64 ? -1 : 1); return; }
+    if (number == 88) { setClipLoop(value > 0); return; }
+    if (number == 64) { manualOverrideActive = value > 0; return; }
+    if (number == 120 || number == 121) { resetMemory("all"); return; }
+  }
+
+  // Manual analysis depth (Ch 15, 0-based 14), separate from frZone CC 20/22/23/24.
+  if (channel == 14 && number == 90) {
+    analysisDepth = constrain(value / 127.0, 0, 1);
+    return;
+  }
+
   handleControllerChange(channel, number, value);
 }
 
 // Optional note mapping hooks
 void noteOn(int channel, int pitch, int velocity) {
   if (!midiReady) return;
+  if (channel == 9 && pitch >= 72 && pitch <= 79 && velocity > 0) {
+    selectClip("clip_" + nf(pitch - 71, 2, 0), true);
+    return;
+  }
   handleSceneNoteOn(channel, pitch, velocity);
   // Example: pad to reset config
   // if (pitch == 36 && velocity > 0) loadDefaultConfig();
@@ -582,9 +678,61 @@ void oscEvent(OscMessage message) {
       biasParamNormalized(param, value);
     }
     return;
-  }
-
-  if (address.equals("/video/scene/intro")) {
+  } else if (address.equals("/msvp/clip/select")) {
+    if (message.typetag().length() >= 1) selectClip(message.get(0).stringValue(), false);
+    return;
+  } else if (address.equals("/msvp/clip/retrigger")) {
+    if (oscMessageIsActive(message)) retriggerClip();
+    return;
+  } else if (address.equals("/msvp/clip/freeze")) {
+    setClipFrozen(oscMessageIsActive(message));
+    return;
+  } else if (address.equals("/msvp/clip/speed")) {
+    if (message.typetag().length() >= 1) setClipSpeed(message.get(0).floatValue());
+    return;
+  } else if (address.equals("/msvp/clip/direction")) {
+    if (message.typetag().length() >= 1) setClipDirection(message.get(0).floatValue() < 0 ? -1 : 1);
+    return;
+  } else if (address.equals("/msvp/clip/loop")) {
+    setClipLoop(oscMessageIsActive(message));
+    return;
+  } else if (address.startsWith("/msvp/clip/")) {
+    String id = address.substring("/msvp/clip/".length());
+    if (id.length() > 0) selectClip(id, false);
+    return;
+  } else if (address.equals("/msvp/effect")) {
+    if (message.typetag().length() >= 2) {
+      String type = message.get(0).stringValue();
+      float strength = constrain(message.get(1).floatValue(), 0, 1);
+      if (type.equals("hold")) {
+        fxHold = strength > 0.5;
+        fxHoldFrame = fxHold ? renderFrame() : null;
+      } else {
+        fxType = type;
+        fxStrength = strength;
+        fxActive = !type.equals("none");
+      }
+    }
+    return;
+  } else if (address.equals("/msvp/effect/clear")) {
+    fxActive = false;
+    fxType = "none";
+    fxHold = false;
+    fxHoldFrame = null;
+    return;
+  } else if (address.equals("/msvp/memory/set")) {
+    if (message.typetag().length() >= 2) {
+      setMemory(message.get(0).stringValue(), message.get(1).floatValue());
+    }
+    return;
+  } else if (address.equals("/msvp/memory/reset")) {
+    if (message.typetag().length() >= 1) resetMemory(message.get(0).stringValue());
+    else resetMemory("all");
+    return;
+  } else if (address.equals("/msvp/analysis/depth")) {
+    if (message.typetag().length() >= 1) analysisDepth = constrain(message.get(0).floatValue(), 0, 1);
+    return;
+  } else if (address.equals("/video/scene/intro")) {
     if (oscMessageIsActive(message)) {
       applySceneOverride(presetIntro);
     } else {
@@ -603,6 +751,27 @@ void oscEvent(OscMessage message) {
       applySceneOverride(presetSoft);
     } else {
       releaseSceneOverride("soft");
+    }
+    return;
+  } else if (address.equals("/video/scene/payday")) {
+    if (oscMessageIsActive(message)) {
+      applySceneOverride(presetHeatPayday);
+    } else {
+      releaseSceneOverride("heat_payday");
+    }
+    return;
+  } else if (address.equals("/video/scene/whips_chains_whistles_yoyos")) {
+    if (oscMessageIsActive(message)) {
+      applySceneOverride(presetHeatWhips);
+    } else {
+      releaseSceneOverride("heat_whips");
+    }
+    return;
+  } else if (address.equals("/video/scene/yahoo_boys")) {
+    if (oscMessageIsActive(message)) {
+      applySceneOverride(presetHeatYahoo);
+    } else {
+      releaseSceneOverride("heat_yahoo");
     }
     return;
   } else if (address.equals("/video/scene/neutral")) {
@@ -625,6 +794,9 @@ void oscEvent(OscMessage message) {
     return;
   } else if (address.equals("/msvp/blackout")) {
     setBlackout(oscMessageBoolean(message));
+    return;
+  } else if (address.equals("/rig/state/manual_override")) {
+    manualOverrideActive = oscMessageIsActive(message);
     return;
   } else if (address.equals("/rig/state/blackout")) {
     setBlackout(oscMessageBoolean(message));

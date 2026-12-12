@@ -32,6 +32,9 @@ ScenePreset presetNeutral;
 ScenePreset presetIntro;
 ScenePreset presetCrash;
 ScenePreset presetSoft;
+ScenePreset presetHeatPayday;
+ScenePreset presetHeatWhips;
+ScenePreset presetHeatYahoo;
 String activePresetName = "neutral";
 
 boolean sceneOverrideActive = false;
@@ -86,6 +89,36 @@ void initPresets() {
     1,    // effectDurationBeats
     -1    // effectBias (lines)
   );
+
+  presetHeatPayday = new ScenePreset(
+    "heat_payday",
+    120,  // linesPerFrame
+    160,  // maxLineSize
+    80,   // opacityMin
+    4,    // effectIntervalBeats
+    3,    // effectDurationBeats
+    0     // effectBias (alternate)
+  );
+
+  presetHeatWhips = new ScenePreset(
+    "heat_whips",
+    220,  // linesPerFrame
+    200,  // maxLineSize
+    140,  // opacityMin
+    2,    // effectIntervalBeats
+    4,    // effectDurationBeats
+    1     // effectBias (rotate)
+  );
+
+  presetHeatYahoo = new ScenePreset(
+    "heat_yahoo",
+    180,  // linesPerFrame
+    120,  // maxLineSize
+    100,  // opacityMin
+    6,    // effectIntervalBeats
+    2,    // effectDurationBeats
+    -1    // effectBias (lines)
+  );
 }
 
 void handleSceneNoteOn(int channel, int pitch, int velocity) {
@@ -112,6 +145,9 @@ ScenePreset presetForNoteOrVerb(int pitch) {
   if (pitch == 60) return presetIntro;
   if (pitch == 61) return presetCrash;
   if (pitch == 62) return presetSoft;
+  if (pitch == 65) return presetHeatPayday;
+  if (pitch == 66) return presetHeatWhips;
+  if (pitch == 67) return presetHeatYahoo;
 
   String verb = interopSceneVerbByNote.get(pitch);
   if (verb == null) return null;

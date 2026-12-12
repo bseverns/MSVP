@@ -299,4 +299,16 @@ sketch that touches MIDI.
 
 ---
 
-MIT licensed. See `LICENSE` for details.
+### 4. H.E.A.T. media bank
+
+`MidiVideoSyphonBeats` now supports a manifest-driven media bank:
+`data/heat/media_bank.json`, with eight generated placeholder clips and a
+bounded preload. Clip selection, freeze, retrigger, speed, direction, loop,
+effects, and visual memory are exposed on Ch 10 (plus manual analysis depth on
+Ch 15) and OSC `/msvp/*`. The manifest and controls are documented in
+[`docs/HEAT-MEDIA-BANK.md`](docs/HEAT-MEDIA-BANK.md).
+
+Validation is still compile-level until a display-capable rehearsal machine runs
+the sketch; see the H.E.A.T. dossier for the physical checklist.
+
+### MIT licensed. See `LICENSE` for details.

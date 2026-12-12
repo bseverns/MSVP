@@ -94,6 +94,7 @@ void handleControllerChange(int channel, int number, int value) {
 boolean applyFrZoneAnalysisMapping(int number, int value) {
   float normalized = constrain(value / 127.0f, 0.0f, 1.0f);
   if (number == 20) {
+    frZoneEnergy = normalized;
     biasParam("linesPerFrame", normalized);
   } else if (number == 22) {
     biasParam("maxLineSize", normalized);

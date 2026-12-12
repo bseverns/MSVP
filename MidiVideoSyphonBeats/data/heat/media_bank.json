@@ -1,0 +1,121 @@
+{
+  "version": "1.0.0",
+  "defaultClipId": "clip_01",
+  "renderWidth": 1280,
+  "renderHeight": 720,
+  "maxPreloadedClips": 2,
+  "clockQuantizedLaunch": true,
+  "clockQuantizedLoop": true,
+  "memoryBounds": {
+    "damage": [0, 1],
+    "residue": [0, 1],
+    "pressure": [0, 1],
+    "recovery": [0, 1]
+  },
+  "clips": [
+    {
+      "id": "clip_01",
+      "file": "heat/clip_01.mp4",
+      "label": "Placeholder 01",
+      "loopStartSec": 0,
+      "loopEndSec": 2,
+      "defaultSpeed": 1,
+      "speedMin": 0.25,
+      "speedMax": 2,
+      "direction": 1,
+      "seed": 101,
+      "notes": "Generated placeholder. Artist treatment TBD."
+    },
+    {
+      "id": "clip_02",
+      "file": "heat/clip_02.mp4",
+      "label": "Placeholder 02",
+      "loopStartSec": 0,
+      "loopEndSec": 2,
+      "defaultSpeed": 1,
+      "speedMin": 0.25,
+      "speedMax": 2,
+      "direction": 1,
+      "seed": 102,
+      "notes": "Generated placeholder. Artist treatment TBD."
+    },
+    {
+      "id": "clip_03",
+      "file": "heat/clip_03.mp4",
+      "label": "Placeholder 03",
+      "loopStartSec": 0.5,
+      "loopEndSec": 1.5,
+      "defaultSpeed": 1,
+      "speedMin": 0.25,
+      "speedMax": 2,
+      "direction": -1,
+      "seed": 103,
+      "notes": "Generated placeholder with a bounded loop region and reverse direction. Artist treatment TBD."
+    },
+    {
+      "id": "clip_04",
+      "file": "heat/clip_04.mp4",
+      "label": "Placeholder 04",
+      "loopStartSec": 0,
+      "loopEndSec": 2,
+      "defaultSpeed": 1,
+      "speedMin": 0.25,
+      "speedMax": 2,
+      "direction": 1,
+      "seed": 104,
+      "notes": "Generated placeholder. Artist treatment TBD."
+    },
+    {
+      "id": "clip_05",
+      "file": "heat/clip_05.mp4",
+      "label": "Placeholder 05",
+      "loopStartSec": 0,
+      "loopEndSec": 2,
+      "defaultSpeed": 1,
+      "speedMin": 0.25,
+      "speedMax": 2,
+      "direction": 1,
+      "seed": 105,
+      "notes": "Generated placeholder. Artist treatment TBD."
+    },
+    {
+      "id": "clip_06",
+      "file": "heat/clip_06.mp4",
+      "label": "Placeholder 06",
+      "loopStartSec": 0,
+      "loopEndSec": 2,
+      "defaultSpeed": 1,
+      "speedMin": 0.25,
+      "speedMax": 2,
+      "direction": 1,
+      "seed": 106,
+      "notes": "Generated placeholder. Artist treatment TBD."
+    },
+    {
+      "id": "clip_07",
+      "file": "heat/clip_07.mp4",
+      "label": "Placeholder 07",
+      "loopStartSec": 0,
+      "loopEndSec": 2,
+      "defaultSpeed": 1,
+      "speedMin": 0.25,
+      "speedMax": 2,
+      "direction": 1,
+      "seed": 107,
+      "notes": "Generated placeholder. Artist treatment TBD."
+    },
+    {
+      "id": "clip_08",
+      "file": "heat/clip_08.mp4",
+      "label": "Placeholder 08",
+      "loopStartSec": 0,
+      "loopEndSec": 2,
+      "defaultSpeed": 1,
+      "speedMin": 0.25,
+      "speedMax": 2,
+      "direction": 1,
+      "seed": 108,
+      "notes": "Generated black placeholder. Artist treatment TBD."
+    }
+  ]
+}

@@ -14,6 +14,12 @@ void applyPresetByName(String name) {
     applyPreset(presetSoft);
   } else if (normalized.equals("neutral")) {
     applyPreset(presetNeutral);
+  } else if (normalized.equals("heat_payday")) {
+    applyPreset(presetHeatPayday);
+  } else if (normalized.equals("heat_whips")) {
+    applyPreset(presetHeatWhips);
+  } else if (normalized.equals("heat_yahoo")) {
+    applyPreset(presetHeatYahoo);
   }
 }
 
