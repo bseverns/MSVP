@@ -62,6 +62,7 @@ speed, direction, and loop act on the active clip.
 
 | CC / note | Action |
 |---|---|
+| Note 63 | Positive-velocity note-on sets blackout; note-off or zero-velocity note-on clears it (both runtime modes) |
 | Note 72–79 | Select `clip_01`–`clip_08` and retrigger |
 | CC 80 | Damage memory (0–127 → 0–1) |
 | CC 81 | Residue memory |

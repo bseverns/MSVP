@@ -559,6 +559,7 @@ void rawMidi(byte[] data) {
     return;
   } else if (status == 0xFC) {  // Stop
     isPlaying = false;
+    lastBeatTimeMs = -1;
     return;
   } else if (status == 0xFB) {  // Continue
     isPlaying = true;
@@ -570,25 +571,26 @@ void rawMidi(byte[] data) {
     int msb = data[2] & 0x7F;
     int songPosition = (msb << 7) | lsb; // in 16th notes
     beatCount = songPosition / 4;
-    tickCounter = 0;
+    tickCounter = (songPosition % 4) * (ticksPerBeat / 4);
     lastBeatTimeMs = -1;
     return;
   }
 
   if (status == 0xF8) {  // MIDI Clock tick
-    lastTickTimeMs = millis();
+    long now = millis();
+    if (lastTickTimeMs >= 0 && (now - lastTickTimeMs > clockDropoutMs || now < lastTickTimeMs)) lastBeatTimeMs = -1;
+    lastTickTimeMs = now;
     transportStale = false;
     if (!isPlaying) return;
     tickCounter++;
 
     if (tickCounter >= ticksPerBeat) {
-      long now = millis();
       beatCount++;
       mediaBeatSerial++;
 
       if (lastBeatTimeMs >= 0) {
         float deltaMs = now - lastBeatTimeMs;
-        if (deltaMs > 0 && deltaMs <= clockDropoutMs) {
+        if (deltaMs > 0) {
           float instantBpm = 60000.0 / deltaMs;
           bpm = lerp(bpm, instantBpm, bpmSmoothing);
         }
@@ -633,6 +635,10 @@ void controllerChange(int channel, int number, int value) {
 // Optional note mapping hooks
 void noteOn(int channel, int pitch, int velocity) {
   if (!midiReady) return;
+  if (channel == 9 && pitch == 63) {
+    setBlackout(velocity > 0);
+    return;
+  }
   if (channel == 9 && pitch >= 72 && pitch <= 79 && velocity > 0) {
     selectClip("clip_" + nf(pitch - 71, 2, 0), true);
     return;
@@ -644,6 +650,7 @@ void noteOn(int channel, int pitch, int velocity) {
 
 void noteOff(int channel, int pitch, int velocity) {
   if (!midiReady) return;
+  if (channel == 9 && pitch == 63) { setBlackout(false); return; }
   handleSceneNoteOff(channel, pitch);
 }
 

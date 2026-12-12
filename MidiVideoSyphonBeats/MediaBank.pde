@@ -319,6 +319,7 @@ boolean selectClip(String id) {
 }
 
 boolean selectClip(String id, boolean retrigger) {
+  if (id == null || id.length() == 0) return false;
   ClipDef c = findClip(id);
   if (c == null) {
     mediaStatus = "UNKNOWN CLIP: " + id;
@@ -336,6 +337,10 @@ boolean selectClip(String id, boolean retrigger) {
     }
     mediaStatus = "CANNOT LOAD CLIP " + id + ": " + c.status;
     return false;
+  }
+  if (retrigger) {
+    fxHold = false;
+    fxHoldFrame = null;
   }
   activeClip = c;
   trimLoadedClips();
@@ -357,6 +362,8 @@ void retriggerClip() {
     mediaStatus = "RETRIGGER FAILED: " + activeClip.id + " — " + activeClip.status;
     return;
   }
+  fxHold = false;
+  fxHoldFrame = null;
   activeClip.frozen = false;
   activeClip.heldFrame = null;
   activeClip.pendingLaunch = true;
@@ -439,7 +446,8 @@ void updateMediaClock() {
 }
 
 PImage getActiveFrame() {
-  if (activeClip == null || !activeClip.available) return null;
+  // ponytail: pending launches use a deterministic black frame until the beat.
+  if (activeClip == null || !activeClip.available || activeClip.pendingLaunch) return null;
   if (activeClip.frozen) {
     if (activeClip.heldFrame != null) return activeClip.heldFrame;
     if (activeClip.movie != null) return activeClip.movie.get();
@@ -537,6 +545,7 @@ PImage scanlineTear(PImage src, float amount, int seed) {
 PImage accumulate(PImage src, float amount, PGraphics buffer) {
   if (buffer == null || src == null) return src;
   PImage prev = buffer.get();
+  if (prev.width != src.width || prev.height != src.height) prev.resize(src.width, src.height);
   PImage out = blendImages(src, prev, amount, 1 - amount);
   buffer.beginDraw();
   buffer.image(out, 0, 0, buffer.width, buffer.height);
@@ -547,6 +556,7 @@ PImage accumulate(PImage src, float amount, PGraphics buffer) {
 PImage feedback(PImage src, float gain, PGraphics buffer) {
   if (buffer == null || src == null) return src;
   PImage prev = buffer.get();
+  if (prev.width != src.width || prev.height != src.height) prev.resize(src.width, src.height);
   PImage out = addImages(src, prev, gain);
   buffer.beginDraw();
   buffer.image(out, 0, 0, buffer.width, buffer.height);
