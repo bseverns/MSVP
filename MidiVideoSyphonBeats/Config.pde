@@ -27,6 +27,9 @@ int     CFG_RIG_DEFAULT_MACRO_CHANNEL = 10;
 int     CFG_RIG_DEFAULT_ANALYSIS_CHANNEL = 15;
 boolean rigTunedMode = false;
 
+// Proposed Ch 10 note 70 toggle; enable only after live-rig allocation and verification.
+boolean CFG_MIDI_BLACKOUT_PRESS_TOGGLE = false;
+
 // OSC defaults
 int CFG_OSC_LISTEN_PORT = 9010;
 String CFG_OSC_TARGET_HOST = "127.0.0.1";

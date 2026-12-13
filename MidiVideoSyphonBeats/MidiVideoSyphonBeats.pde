@@ -639,6 +639,10 @@ void noteOn(int channel, int pitch, int velocity) {
     setBlackout(velocity > 0);
     return;
   }
+  if (CFG_MIDI_BLACKOUT_PRESS_TOGGLE && channel == 9 && pitch == 70) {
+    if (velocity > 0) setBlackout(!blackoutActive);
+    return;
+  }
   if (channel == 9 && pitch >= 72 && pitch <= 79 && velocity > 0) {
     selectClip("clip_" + nf(pitch - 71, 2, 0), true);
     return;
@@ -651,6 +655,7 @@ void noteOn(int channel, int pitch, int velocity) {
 void noteOff(int channel, int pitch, int velocity) {
   if (!midiReady) return;
   if (channel == 9 && pitch == 63) { setBlackout(false); return; }
+  if (CFG_MIDI_BLACKOUT_PRESS_TOGGLE && channel == 9 && pitch == 70) return;
   handleSceneNoteOff(channel, pitch);
 }
 

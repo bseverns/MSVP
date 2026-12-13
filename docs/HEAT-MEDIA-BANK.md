@@ -77,6 +77,18 @@ speed, direction, and loop act on the active clip.
 | CC 120 / 121 | Reset all memory |
 | Ch 15 CC 90 | Manual analysis depth (0–127 → 0–1) |
 
+Proposed, not yet allocated by live-rig authority: Ch 10 note 70 for a physical
+momentary blackout toggle. After authority allocation and physical verification,
+opt in by setting `CFG_MIDI_BLACKOUT_PRESS_TOGGLE = true` in
+`MidiVideoSyphonBeats/Config.pde` and rebuilding. In either runtime mode, each
+positive-velocity note 70 press toggles the current blackout state; its note-off
+and zero-velocity note-on are ignored. Note 70 is incompatible with an
+explicit-state sender: repeated ON toggles and OFF does not clear it. Canonical
+note 63 and OSC remain explicit-state controls and can clear the toggle. Verify
+press, release, second press, zero-velocity release, note 63 and OSC recovery
+on the actual controller and output before use. This control does not provide
+MIDI clock or transport authority.
+
 ### OSC
 
 | Address | Arguments | Action |
